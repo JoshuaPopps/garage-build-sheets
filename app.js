@@ -217,7 +217,7 @@ function showToast(msg, undoLabel, undoFn) {
   if (undoFn) {
     undoBtn.hidden = false;
     undoBtn.textContent = undoLabel || 'Undo';
-    undoBtn.onclick = function () { hideToast(); undoFn(); };
+    undoBtn.onclick = function () { undoFn(); hideToast(); };
   } else {
     undoBtn.hidden = true;
     undoBtn.onclick = null;
