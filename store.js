@@ -842,9 +842,9 @@ function modRowHtml(bike, m) {
 function modTableHtml(bike, mods) {
   if (!mods.length) return '<p class="muted">No mods on the sheet yet — add the first one.</p>';
   var rows = mods.map(function (m) { return modRowHtml(bike, m); }).join('');
-  return '<table class="sheet-table"><thead><tr><th>Part</th><th>Category</th><th>Stage</th>' +
+  return '<div class="table-scroll"><table class="sheet-table"><thead><tr><th>Part</th><th>Category</th><th>Stage</th>' +
     '<th>Date</th><th class="num">Cost</th><th class="num">Hours</th><th>Vendor</th></tr></thead>' +
-    '<tbody>' + rows + '</tbody></table>';
+    '<tbody>' + rows + '</tbody></table></div>';
 }
 function specGridHtml(bike) {
   return '<div class="spec-grid">' + bike.specs.map(function (sp) {

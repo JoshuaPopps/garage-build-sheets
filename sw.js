@@ -1,7 +1,8 @@
 /* Garage Build Sheets — service worker.
  * Cache-first for the app shell so the garage works offline in the
  * shop. Version lives in the cache name; bump it on every release. */
-var CACHE_NAME = 'garage-build-sheets-v12';
+var CACHE_NAME = 'garage-build-sheets-v13';
+var CACHE_PREFIX = 'garage-build-sheets-';
 var ASSETS = [
   './',
   './index.html',
@@ -26,7 +27,9 @@ self.addEventListener('message', function (e) {
 self.addEventListener('activate', function (event) {
   event.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k !== CACHE_NAME; }).map(function (k) { return caches.delete(k); }));
+      /* Scope to this app's own caches: Cache Storage is per-origin and
+       * sibling Pocket Garage apps share it — never wipe theirs. */
+      return Promise.all(keys.filter(function (k) { return k.indexOf(CACHE_PREFIX) === 0 && k !== CACHE_NAME; }).map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
   );
 });

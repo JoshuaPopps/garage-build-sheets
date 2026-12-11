@@ -79,26 +79,18 @@ function photoBlobPut(id, blob) {
 function photoBlobDelete(id) {
   return idb(['photos'], 'readwrite', function (tx) { tx.objectStore('photos').delete(id); });
 }
-function photoBlobAll() {
-  return idb(['photos'], 'readonly', function (tx) {
-    return new Promise(function (resolve, reject) {
-      var out = {};
-      var r = tx.objectStore('photos').openCursor();
-      r.onsuccess = function () {
-        var cur = r.result;
-        if (!cur) { resolve(out); return; }
-        out[cur.key] = cur.value;
-        cur.continue();
-      };
-      r.onerror = function () { reject(r.error); };
-    });
-  });
+/* Delete every stored photo blob without loading any of them into
+ * memory (reset-all). Export reads blobs one at a time by id — see
+ * collectPhotoData — so a big garage never materialises all at once. */
+function photoBlobClear() {
+  return idb(['photos'], 'readwrite', function (tx) { tx.objectStore('photos').clear(); });
 }
 
 /* ------------------------------------------------------------------ */
 /* Photos                                                              */
 /* ------------------------------------------------------------------ */
 var photoUrlCache = {};
+var photoUrlJobs = {}; /* id -> { promise, cancelled } in-flight blob reads */
 function downscalePhoto(file) {
   return new Promise(function (resolve, reject) {
     var url = URL.createObjectURL(file);
@@ -143,14 +135,29 @@ function photoURL(photo) {
 function ensurePhotoUrls(photos) {
   var jobs = (photos || []).filter(function (p) { return !p.dataUrl && !photoUrlCache[p.id]; })
     .map(function (p) {
-      return photoBlobGet(p.id).then(function (blob) {
-        if (blob) photoUrlCache[p.id] = URL.createObjectURL(blob);
-      }).catch(function () { /* missing blob: leave blank */ });
+      /* One in-flight read per photo: overlapping renders used to spawn
+       * duplicate jobs, and the loser's object URL leaked unrevoked. */
+      if (photoUrlJobs[p.id]) return photoUrlJobs[p.id].promise;
+      var job = { cancelled: false, promise: null };
+      job.promise = photoBlobGet(p.id).then(function (blob) {
+        if (blob && !job.cancelled && !photoUrlCache[p.id]) {
+          photoUrlCache[p.id] = URL.createObjectURL(blob);
+        }
+      }).catch(function () { /* missing blob: leave blank */ })
+        .then(function () { if (photoUrlJobs[p.id] === job) delete photoUrlJobs[p.id]; });
+      photoUrlJobs[p.id] = job;
+      return job.promise;
     });
   return Promise.all(jobs);
 }
 function forgetPhotoUrl(id) {
+  if (photoUrlJobs[id]) photoUrlJobs[id].cancelled = true;
   if (photoUrlCache[id]) { URL.revokeObjectURL(photoUrlCache[id]); delete photoUrlCache[id]; }
+}
+function clearPhotoUrls() {
+  Object.keys(photoUrlJobs).forEach(function (id) { photoUrlJobs[id].cancelled = true; });
+  Object.keys(photoUrlCache).forEach(function (id) { URL.revokeObjectURL(photoUrlCache[id]); });
+  photoUrlCache = {};
 }
 
 /* ------------------------------------------------------------------ */
@@ -172,6 +179,8 @@ var ui = {
 };
 var toastTimer = null;
 var pendingBlobDeletes = [];
+var toastQueue = [];   /* toasts waiting behind the one on screen */
+var currentToast = null;
 /* A validated Pocket Garage handoff (dyno run -> mod) waiting on the
  * user's confirm. In memory only — never persisted, never applied
  * without a tap. Distinct from ui.handoff, which is the whole-bike
@@ -210,14 +219,35 @@ function persist() { return kvPut(STORE_KEY, store); }
 /* ------------------------------------------------------------------ */
 /* Toast + undo                                                        */
 /* ------------------------------------------------------------------ */
+/* Toasts queue instead of overwriting each other. Each toast claims
+ * the pending blob deletes that were unclaimed when it was created,
+ * and only its own claimed ids flush when it is dismissed — so a
+ * second delete inside the 12-second window can neither steal the
+ * first delete's Undo nor flush its photo blob early. Undo still
+ * runs restore() before dismissal (restore un-queues its blob ids,
+ * so the scoped flush that follows cannot delete a restored photo). */
 function showToast(msg, undoLabel, undoFn) {
+  var claimed = {};
+  if (currentToast) currentToast.blobIds.forEach(function (id) { claimed[id] = true; });
+  toastQueue.forEach(function (entry) {
+    entry.blobIds.forEach(function (id) { claimed[id] = true; });
+  });
+  var entry = {
+    msg: msg, undoLabel: undoLabel, undoFn: undoFn || null,
+    blobIds: pendingBlobDeletes.filter(function (id) { return !claimed[id]; })
+  };
+  if (currentToast) { toastQueue.push(entry); return; }
+  displayToast(entry);
+}
+function displayToast(entry) {
+  currentToast = entry;
   var toast = document.getElementById('toast');
-  document.getElementById('toastMsg').textContent = msg;
+  document.getElementById('toastMsg').textContent = entry.msg;
   var undoBtn = document.getElementById('toastUndo');
-  if (undoFn) {
+  if (entry.undoFn) {
     undoBtn.hidden = false;
-    undoBtn.textContent = undoLabel || 'Undo';
-    undoBtn.onclick = function () { undoFn(); hideToast(); };
+    undoBtn.textContent = entry.undoLabel || 'Undo';
+    undoBtn.onclick = function () { entry.undoFn(); hideToast(); };
   } else {
     undoBtn.hidden = true;
     undoBtn.onclick = null;
@@ -227,16 +257,23 @@ function showToast(msg, undoLabel, undoFn) {
   toastTimer = setTimeout(hideToast, 12000);
 }
 function hideToast() {
-  document.getElementById('toast').hidden = true;
   clearTimeout(toastTimer);
-  flushPendingBlobDeletes();
+  var entry = currentToast;
+  currentToast = null;
+  if (entry) flushPendingBlobDeletes(entry.blobIds);
+  var next = toastQueue.shift();
+  if (next) displayToast(next);
+  else document.getElementById('toast').hidden = true;
 }
-function flushPendingBlobDeletes() {
-  var ids = pendingBlobDeletes.splice(0);
-  ids.forEach(function (id) {
-    var stillUsed = store.photos.some(function (p) { return p.id === id; }) ||
+function flushPendingBlobDeletes(ids) {
+  var flush = ids || [];
+  pendingBlobDeletes = pendingBlobDeletes.filter(function (id) {
+    return flush.indexOf(id) === -1;
+  });
+  flush.forEach(function (id) {
+    var stillUsed = store && (store.photos.some(function (p) { return p.id === id; }) ||
       store.mods.some(function (m) { return m.receiptPhotoId === id; }) ||
-      store.issues.some(function (i) { return i.photoId === id; });
+      store.issues.some(function (i) { return i.photoId === id; }));
     if (!stillUsed) { forgetPhotoUrl(id); photoBlobDelete(id).catch(function () {}); }
   });
 }
@@ -254,11 +291,14 @@ function undoableDelete(msg, restore) {
 function esc(s) { return GBS.esc(s); }
 function downloadBlob(blob, filename) {
   var a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
+  var url = URL.createObjectURL(blob);
+  a.href = url;
   a.download = filename;
   document.body.appendChild(a);
   a.click();
-  setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  /* Revoking too soon can cancel a slow download before the browser
+   * has read the blob; a minute is ample and the URL is tiny. */
+  setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 60000);
 }
 function slug(s) {
   return String(s || 'build').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'build';
@@ -1878,11 +1918,12 @@ function resetAll() {
   if (!window.confirm('Delete EVERYTHING in this garage — every bike, part, photo, note, and issue on this device? This cannot be undone. Export first if you might want it back.')) return;
   store = GBS.emptyStore();
   store._firstRun = false;
-  photoBlobAll().then(function (all) {
-    var jobs = Object.keys(all).map(function (id) { return photoBlobDelete(id); });
-    return Promise.all(jobs);
-  }).catch(function () {}).then(function () {
-    photoUrlCache = {};
+  /* No queued Undo may resurrect records into the emptied garage. */
+  toastQueue = []; currentToast = null; pendingBlobDeletes = [];
+  clearTimeout(toastTimer);
+  document.getElementById('toast').hidden = true;
+  clearPhotoUrls();
+  photoBlobClear().catch(function () {}).then(function () {
     return persist();
   }).then(render);
   showToast('Garage emptied. Add your first bike whenever you&rsquo;re ready.');
@@ -2092,19 +2133,21 @@ function downloadSheetTxt(id) {
   downloadBlob(blob, slug(bike.name) + '-build-sheet.txt');
   showToast('Sheet downloaded as a text file.');
 }
+/* Read + encode photos one at a time, only the ids asked for. The
+ * export JSON still holds every photo as base64 (that is the file
+ * format), but blobs are never all in memory at once alongside it. */
 function collectPhotoData(photoIds) {
-  return photoBlobAll().then(function (all) {
-    var jobs = (photoIds || []).map(function (pid) {
-      var blob = all[pid];
-      if (!blob) return Promise.resolve(null);
-      return blobToDataURL(blob).then(function (url) { return [pid, url]; });
-    });
-    return Promise.all(jobs).then(function (pairs) {
-      var out = {};
-      pairs.forEach(function (p) { if (p) out[p[0]] = p[1]; });
-      return out;
+  var out = {};
+  var chain = Promise.resolve();
+  (photoIds || []).forEach(function (pid) {
+    chain = chain.then(function () {
+      return photoBlobGet(pid).then(function (blob) {
+        if (!blob) return null;
+        return blobToDataURL(blob).then(function (url) { out[pid] = url; });
+      });
     });
   });
+  return chain.then(function () { return out; });
 }
 function downloadBikeJson(id) {
   var bike = findBike(id);
@@ -2276,9 +2319,21 @@ function applyImportReplace() {
   hideImportChoice();
   var before = JSON.parse(JSON.stringify(store));
   var addedBlobIds = Object.keys(pending.result.photoData || {});
+  /* The old garage's blobs become pending deletes claimed by the
+   * Replace toast below: dismissed, they flush (unless the incoming
+   * garage reuses an id); undone, the restored store still uses
+   * them and the flush skips them. Nothing orphans in IndexedDB. */
+  var oldBlobIds = [];
+  before.photos.forEach(function (ph) { if (!ph.dataUrl) oldBlobIds.push(ph.id); });
+  before.mods.forEach(function (m) { if (m.receiptPhotoId) oldBlobIds.push(m.receiptPhotoId); });
+  before.issues.forEach(function (i) { if (i.photoId) oldBlobIds.push(i.photoId); });
+  oldBlobIds.forEach(function (id) {
+    if (pendingBlobDeletes.indexOf(id) === -1) pendingBlobDeletes.push(id);
+  });
   saveImportPhotos(pending.result.photoData, null).then(function () {
     incoming._firstRun = false;
     store = incoming;
+    clearPhotoUrls(); /* cached URLs point at the old garage's blobs */
     if (!store.selectedBikeId && store.bikes.length) store.selectedBikeId = store.bikes[0].id;
     ui.sharePrepared = false; ui.tagMode = false; ui.tagPopoverModId = null;
     return persist();

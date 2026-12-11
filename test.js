@@ -1322,6 +1322,47 @@ check('confirming anyway still adds the mod (warning never blocks)',
   var plainHtml = sandbox.modCardHTML(plainBike, plainMod, {});
   check('a mod without a plan renders with no wiring-plan section',
     plainHtml.indexOf('wiring-plan') === -1 && plainHtml.indexOf('Wiring plan') === -1);
+
+  /* Toast queue: a second delete inside the 12 s window must not
+   * steal the first Undo or flush the first photo's blob. */
+  sandbox.store = { bikes: [], mods: [], photos: [], notes: [], issues: [] };
+  sandbox.pendingBlobDeletes = ['photo-a'];
+  var restored = [];
+  sandbox.undoableDelete('Deleted photo A.', function () {
+    restored.push('a');
+    sandbox.pendingBlobDeletes = sandbox.pendingBlobDeletes.filter(function (id) { return id !== 'photo-a'; });
+  });
+  sandbox.pendingBlobDeletes.push('photo-b');
+  sandbox.undoableDelete('Deleted photo B.', function () {
+    restored.push('b');
+    sandbox.pendingBlobDeletes = sandbox.pendingBlobDeletes.filter(function (id) { return id !== 'photo-b'; });
+  });
+  check('second delete queues behind the first toast instead of overwriting it',
+    els['toastMsg'].textContent === 'Deleted photo A.');
+  els['toastUndo'].onclick(); /* undo A */
+  check('undoing the first delete restores A and shows B\'s toast next',
+    restored.join(',') === 'a' && els['toastMsg'].textContent === 'Deleted photo B.');
+  check('undoing A did not flush B\'s pending blob delete',
+    sandbox.pendingBlobDeletes.indexOf('photo-b') !== -1);
+  els['toastUndo'].onclick(); /* undo B */
+  check('undoing the second delete restores B too, nothing left pending',
+    restored.join(',') === 'a,b' && sandbox.pendingBlobDeletes.length === 0);
+  /* Dismiss path: dismissing A flushes only A's blob, B stays undoable. */
+  sandbox.pendingBlobDeletes = ['photo-a'];
+  sandbox.undoableDelete('Deleted photo A.', function () { restored.push('a2'); });
+  sandbox.pendingBlobDeletes.push('photo-b');
+  sandbox.undoableDelete('Deleted photo B.', function () {
+    restored.push('b2');
+    sandbox.pendingBlobDeletes = sandbox.pendingBlobDeletes.filter(function (id) { return id !== 'photo-b'; });
+  });
+  sandbox.hideToast(); /* dismiss A */
+  check('dismissing the first toast flushes only its own blob; B still pending',
+    sandbox.pendingBlobDeletes.indexOf('photo-a') === -1 &&
+    sandbox.pendingBlobDeletes.indexOf('photo-b') !== -1 &&
+    els['toastMsg'].textContent === 'Deleted photo B.');
+  els['toastUndo'].onclick();
+  check('B is still undoable after A was dismissed',
+    restored.join(',') === 'a,b,b2' && sandbox.pendingBlobDeletes.length === 0);
 })();
 
 /* --- Service-worker update button (wired Nov 25, 2026) --- */
@@ -1332,7 +1373,13 @@ check('confirming anyway still adds the mod (warning never blocks)',
   var sw = read('sw.js');
   var html = read('index.html');
   var appjs = read('app.js');
-  check('sw.js cache is garage-build-sheets-v12', sw.indexOf('garage-build-sheets-v12') !== -1);
+  check('sw.js cache is garage-build-sheets-v13', sw.indexOf('garage-build-sheets-v13') !== -1);
+  check('sw.js activate deletes only this app\'s own caches (siblings share the origin)',
+    sw.indexOf("k.indexOf(CACHE_PREFIX) === 0 && k !== CACHE_NAME") !== -1);
+  check('index.html carries the iOS status-bar meta',
+    html.indexOf('apple-mobile-web-app-status-bar-style') !== -1);
+  check('app.js never loads every photo blob at once (no photoBlobAll)',
+    appjs.indexOf('photoBlobAll') === -1);
   check('sw.js precaches sw-update.js', sw.indexOf('sw-update.js') !== -1);
   check('sw.js has the SKIP_WAITING message handler', sw.indexOf("addEventListener('message'") !== -1 && sw.indexOf('SKIP_WAITING') !== -1);
   check('sw.js skipWaiting runs only from the message handler, never on install', sw.split('skipWaiting()').length - 1 === 1);
