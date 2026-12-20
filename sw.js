@@ -1,7 +1,7 @@
 /* Garage Build Sheets — service worker.
  * Cache-first for the app shell so the garage works offline in the
  * shop. Version lives in the cache name; bump it on every release. */
-var CACHE_NAME = 'garage-build-sheets-v20';
+var CACHE_NAME = 'garage-build-sheets-v21';
 var CACHE_PREFIX = 'garage-build-sheets-';
 var ASSETS = [
   './bike-profile.js',
@@ -10,7 +10,6 @@ var ASSETS = [
   './bike-picker.js',
   './polish.css', './polish.js', './bike-hero.js',
   './',
-  './index.html',
   './styles.css',
   './store.js',
   './app.js',
@@ -47,8 +46,10 @@ self.addEventListener('fetch', function (event) {
    * for navigations so the link still opens offline. */
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      caches.match('./index.html').then(function (cached) {
-        return cached || fetch(event.request);
+      caches.match('./').then(function (cached) {
+        return cached || fetch(event.request).catch(function () {
+        return event.request.mode === 'navigate' ? caches.match('./', { ignoreSearch: true }) : Response.error();
+      });
       })
     );
     return;
