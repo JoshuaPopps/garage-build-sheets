@@ -1370,7 +1370,7 @@ check('confirming anyway still adds the mod (warning never blocks)',
   var sw = read('sw.js');
   var html = read('index.html');
   var appjs = read('app.js');
-  check('sw.js cache is garage-build-sheets-v15', sw.indexOf('garage-build-sheets-v15') !== -1);
+  check('sw.js cache is garage-build-sheets-v17', sw.indexOf('garage-build-sheets-v17') !== -1);
   check('sw.js activate deletes only this app\'s own caches (siblings share the origin)',
     sw.indexOf("k.indexOf(CACHE_PREFIX) === 0 && k !== CACHE_NAME") !== -1);
   check('index.html carries the iOS status-bar meta',
