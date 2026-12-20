@@ -12,9 +12,6 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;500;600;700&family=UnifrakturCook:wght@700&family=UnifrakturMaguntia&family=Barlow+Condensed:wght@500;600;700&family=Courier+Prime:wght@400;700&family=Special+Elite&family=Anton&family=Yellowtail&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -27,9 +24,9 @@
 <main>
   <div id="welcome" class="card welcome" hidden>
     <h2>Welcome to the garage</h2>
-    <p>Three <strong>example bikes</strong> are loaded so you can see how a build sheet works &mdash; tap around, move a part from <em>Planned</em> to <em>Installed</em>, hide the money, try a different sheet style. Nothing here is yours yet, and the examples are labelled <span class="badge example">Example</span> everywhere.</p>
-    <p>When you&rsquo;re ready, add your own bike &mdash; it takes about 30 seconds &mdash; or clear the examples and start with an empty garage.</p>
-    <button id="welcomeKeep" type="button">Keep the examples &amp; explore</button>
+    <p>One <strong>demo bike</strong> &mdash; a 1995 Harley-Davidson Fat Boy &mdash; is loaded so you can see how a build sheet works. Tap around, move a part from <em>Planned</em> to <em>Installed</em>, hide the money, try a different sheet style. It&rsquo;s labelled <span class="badge example">Example</span> and you can delete it any time.</p>
+    <p>When you&rsquo;re ready, add your own bike &mdash; it takes about 30 seconds &mdash; or clear the demo and start with an empty garage.</p>
+    <button id="welcomeKeep" type="button">Keep the demo &amp; explore</button>
     <button id="welcomeEmpty" type="button" class="secondary">Start with an empty garage</button>
   </div>
 
@@ -89,9 +86,9 @@
     </div>
     <div class="card">
       <h3>Example bikes</h3>
-      <p>The three example bikes (Fat Boy, Knucklehead, Softail) are labelled <span class="badge example">Example</span>. They&rsquo;re yours to delete whenever you&rsquo;re done with them.</p>
-      <button id="restoreExamplesBtn" type="button" class="secondary">Restore the example bikes</button>
-      <button id="deleteExamplesBtn" type="button" class="danger">Delete all example bikes</button>
+      <p>The demo Fat Boy is labelled <span class="badge example">Example</span>. They&rsquo;re yours to delete whenever you&rsquo;re done with them.</p>
+      <button id="restoreExamplesBtn" type="button" class="secondary">Restore the demo Fat Boy</button>
+      <button id="deleteExamplesBtn" type="button" class="danger">Delete the demo bike</button>
     </div>
     <div class="card">
       <h3>Start over</h3>
@@ -101,7 +98,7 @@
     <div class="card">
       <h3>About</h3>
       <p id="aboutText">Garage Build Sheets — Version 1.0.6. Plain JavaScript, no dependencies, works offline. Photos stay on this device; nothing is uploaded anywhere. Sharing is opt-in only: nothing posts itself.</p>
-      <p class="muted">Prices in the example bikes are example prices only. Specs on the sheets are what you type in &mdash; the app never invents a torque, clearance, or factory number.</p>
+      <p class="muted">Prices on the demo bike are example prices only. Specs on the sheets are what you type in &mdash; the app never invents a torque, clearance, or factory number.</p>
     </div>
   </section>
 </main>
@@ -117,5 +114,6 @@
 <script src="store.js"></script>
 <script src="sw-update.js"></script>
 <script src="app.js"></script>
+<footer><p class="disclaimer">Independent project. Not affiliated with or endorsed by Harley-Davidson, S&S Cycle, Keihin, or Clymer. All trademarks belong to their owners.</p></footer>
 </body>
 </html>

@@ -21,22 +21,22 @@ function throws(name, fn) {
 /* --- Seed data --- */
 var s = GBS.sampleStore();
 check('seed validates', (function () { try { GBS.validateStore(s); return true; } catch (e) { return false; } })());
-check('seed has 3 bikes', s.bikes.length === 3);
-check('seed has 15 mods', s.mods.length === 15);
-check('seed has 9 photos', s.photos.length === 9);
-check('seed has 5 notes', s.notes.length === 5);
-check('seed has 7 issues', s.issues.length === 7);
+check('seed has 1 demo bike', s.bikes.length === 1);
+check('seed has 4 mods', s.mods.length === 4);
+check('seed has 3 photos', s.photos.length === 3);
+check('seed has 1 note', s.notes.length === 1);
+check('seed has 2 issues', s.issues.length === 2);
 check('all seed bikes are examples', s.bikes.every(function (b) { return b.isExample; }));
-check('seed bikes use 3 different styles', new Set(s.bikes.map(function (b) { return b.styleId; })).size === 3);
-check('seed photos are inline JPEG photos', s.photos.every(function (p) { return p.dataUrl && p.dataUrl.indexOf('data:image/jpeg;base64,') === 0; }));
+check('seed bike is the labelled demo Fat Boy', s.bikes[0].name === '1995 Harley-Davidson Fat Boy (demo)');
+check('seed photos are inline SVG demo art, no real photo', s.photos.every(function (p) { return p.dataUrl && p.dataUrl.indexOf('data:image/svg+xml') === 0; }));
 
-var fat = s.bikes[0], knuck = s.bikes[1], soft = s.bikes[2];
+var fat = s.bikes[0];
 function heroPhoto(bike) {
   return s.photos.filter(function (p) { return p.id === bike.heroPhotoId; })[0];
 }
-var fatHero = heroPhoto(fat), knuckHero = heroPhoto(knuck), softHero = heroPhoto(soft);
-check('seed hero photos are distinct', fatHero.dataUrl !== knuckHero.dataUrl && fatHero.dataUrl !== softHero.dataUrl && knuckHero.dataUrl !== softHero.dataUrl);
-check('seed hero photos carry no EXAMPLE PHOTO stamp', [fatHero, knuckHero, softHero].every(function (p) { return p.dataUrl.indexOf('EXAMPLE') === -1; }));
+var fatHero = heroPhoto(fat);
+check('seed hero is demo art', fatHero.dataUrl.indexOf('DEMO') !== -1 || fatHero.dataUrl.indexOf('Demo') !== -1);
+check('seed hero carries no personal photo', fatHero.dataUrl.indexOf('data:image/jpeg') === -1);
 check('seed mod pins are in bounds', s.mods.every(function (m) { return m.tag && m.tag.x >= 2 && m.tag.x <= 98 && m.tag.y >= 2 && m.tag.y <= 98; }));
 check('no two pins of a bike share one spot', s.bikes.every(function (b) {
   var spots = GBS.modsFor(s, b.id).map(function (m) { return m.tag.x + ',' + m.tag.y; });
@@ -52,26 +52,18 @@ check('seed pins keep clear of each other', s.bikes.every(function (b) {
   return true;
 }));
 check('all seed photos of a bike share that bike\'s photo', s.photos.every(function (p) {
-  var hero = p.bikeId === fat.id ? fatHero : p.bikeId === knuck.id ? knuckHero : softHero;
+  var hero = fatHero;
   return p.dataUrl === hero.dataUrl;
 }));
 check('bikePhoto falls back to the Fat Boy photo', GBS.bikePhoto('unknown-id') === fatHero.dataUrl);
 var fatMods = GBS.modsFor(s, fat.id);
-var knuckMods = GBS.modsFor(s, knuck.id);
-var softMods = GBS.modsFor(s, soft.id);
 
 /* --- Lifecycle math --- */
-check('Fat Boy invested $308', GBS.invested(fatMods) === 308);
-check('Fat Boy sheet total $623', GBS.sheetTotal(fatMods) === 623);
-check('Fat Boy progress 62%', GBS.progressPct(fatMods) === 62);
-check('Fat Boy 2 installed', GBS.installedCount(fatMods) === 2);
-check('Fat Boy 13.5 hours', GBS.totalHours(fatMods) === 13.5);
-check('Knucklehead invested $0', GBS.invested(knuckMods) === 0);
-check('Knucklehead total $25', GBS.sheetTotal(knuckMods) === 25);
-check('Knucklehead progress 19%', GBS.progressPct(knuckMods) === 19);
-check('Softail invested $22', GBS.invested(softMods) === 22);
-check('Softail total $22', GBS.sheetTotal(softMods) === 22);
-check('Softail progress 75%', GBS.progressPct(softMods) === 75);
+check('Demo invested $150', GBS.invested(fatMods) === 150);
+check('Demo sheet total $225', GBS.sheetTotal(fatMods) === 225);
+check('Demo progress 45%', GBS.progressPct(fatMods) === 45);
+check('Demo 1 installed', GBS.installedCount(fatMods) === 1);
+check('Demo 4 hours', GBS.totalHours(fatMods) === 4);
 check('no mods -> 5%', GBS.progressPct([]) === 5);
 check('invested counts purchased+installed only', GBS.invested([
   { stage: 'idea', cost: 100 }, { stage: 'planned', cost: 100 },
@@ -83,10 +75,9 @@ check('sheet total counts everything', GBS.sheetTotal([
 ]) === 230);
 check('stage counts', (function () {
   var c = GBS.stageCounts(fatMods);
-  return c.idea === 0 && c.planned === 1 && c.purchased === 5 && c.installed === 2;
+  return c.idea === 1 && c.planned === 1 && c.purchased === 1 && c.installed === 1;
 })());
-check('open issues: Fat Boy 2', GBS.openIssues(s, fat.id).length === 2);
-check('open issues: Knucklehead 2', GBS.openIssues(s, knuck.id).length === 2);
+check('open issues: demo 1', GBS.openIssues(s, fat.id).length === 1);
 
 /* --- Money --- */
 check('money formats dollars', GBS.money(308) === '$308');
@@ -104,7 +95,7 @@ var ctx = { mods: fatMods, photos: GBS.photosFor(s, fat.id), notes: GBS.notesFor
 GBS.STYLES.forEach(function (style) {
   var htmlVisible = GBS.renderSheet(style.id, fat, ctx);
   check('style ' + style.id + ' shows dollars when visible', GBS.hasDollarAmount(htmlVisible));
-  check('style ' + style.id + ' shows $308 when visible', htmlVisible.indexOf('$308') !== -1);
+  check('style ' + style.id + ' shows $150 when visible', htmlVisible.indexOf('$150') !== -1);
   var htmlHidden = GBS.renderSheet(style.id, hiddenBike, ctx);
   check('style ' + style.id + ' leaks NO dollars when hidden', !GBS.hasDollarAmount(htmlHidden));
   check('style ' + style.id + ' says Hidden when hidden', htmlHidden.indexOf('Hidden') !== -1);
@@ -124,8 +115,8 @@ check('sheetText hidden has no dollars', !GBS.hasDollarAmount(GBS.sheetText(hidd
 
 /* --- Share --- */
 var shareVisible = GBS.shareText(fat, ctx);
-check('share text names the bike', shareVisible.indexOf('1995 Fat Boy Bobber') !== -1);
-check('share text has progress', shareVisible.indexOf('62% built') !== -1);
+check('share text names the bike', shareVisible.indexOf('1995 Harley-Davidson Fat Boy (demo)') !== -1);
+check('share text has progress', shareVisible.indexOf('45% built') !== -1);
 check('share text has dollars when visible', GBS.hasDollarAmount(shareVisible));
 var shareHidden = GBS.shareText(hiddenBike, ctx);
 check('share text hides dollars when hidden', !GBS.hasDollarAmount(shareHidden) && shareHidden.indexOf('Hidden') !== -1);
@@ -136,7 +127,7 @@ check('share card model hidden flags money', GBS.shareCardModel(hiddenBike, ctx)
 
 /* --- QR --- */
 var payload = GBS.qrPayload(fat, ctx);
-check('QR payload is JSON with the bike name', payload.indexOf('1995 Fat Boy Bobber') !== -1);
+check('QR payload is JSON with the bike name', payload.indexOf('1995 Harley-Davidson Fat Boy (demo)') !== -1);
 check('QR payload has no money when hidden', GBS.qrPayload(hiddenBike, ctx).indexOf('"v"') === -1);
 var q1 = GBS.qrEncode('A');
 check('QR short text is version 1', q1.version === 1 && q1.size === 21);
@@ -155,9 +146,9 @@ check('qrToSvg returns an SVG', svg.indexOf('<svg') === 0 && svg.indexOf('</svg>
 /* --- Export / import round-trip --- */
 var exported = GBS.exportJSON(s, {});
 var back = GBS.validateImport(exported);
-check('export/import round-trips', back.store.bikes.length === 3 && back.store.mods.length === 15);
-check('round-trip keeps money', GBS.invested(GBS.modsFor(back.store, fat.id)) === 308);
-check('round-trip keeps progress', GBS.progressPct(GBS.modsFor(back.store, fat.id)) === 62);
+check('export/import round-trips', back.store.bikes.length === 1 && back.store.mods.length === 4);
+check('round-trip keeps money', GBS.invested(GBS.modsFor(back.store, fat.id)) === 150);
+check('round-trip keeps progress', GBS.progressPct(GBS.modsFor(back.store, fat.id)) === 45);
 /* Hidden-money export scrubs the bike. */
 var hiddenStore = JSON.parse(JSON.stringify(s));
 hiddenStore.bikes[0].hideMoney = true;
@@ -169,7 +160,7 @@ check('hidden export has no $ for that bike', (function () {
     JSON.stringify(hiddenBack.notes.filter(function (n) { return n.bikeId === fat.id; }));
   return !GBS.hasDollarAmount(text);
 })());
-check('hidden export keeps other bikes money', hiddenBack.mods.filter(function (m) { return m.bikeId === soft.id; }).every(function (m) { return typeof m.cost === 'number'; }));
+check('hidden export scrubs demo money', hiddenBack.mods.every(function (m) { return m.cost === null; }));
 /* Mockup single-bike import. */
 var mockupBike = {
   id: 'bike-mock', name: 'Mock Bike', base: '1990 Test', styleId: 'magazine',
@@ -203,7 +194,7 @@ var oneBikeFile = (function () {
 })();
 check('merge adds bikes without removing existing ones', (function () {
   var merged = GBS.mergeImport(JSON.parse(JSON.stringify(s)), GBS.validateImport(oneBikeFile).store);
-  return merged.store.bikes.length === 4 && merged.added === 1 &&
+  return merged.store.bikes.length === 2 && merged.added === 1 &&
     merged.store.bikes.filter(function (b) { return b.id === fat.id; }).length === 1 &&
     GBS.modsFor(merged.store, fat.id).length === fatMods.length;
 })());
@@ -219,23 +210,23 @@ check('merge name conflict keeps both and labels the imported one', (function ()
   var merged = GBS.mergeImport(JSON.parse(JSON.stringify(s)), GBS.validateImport(oneBikeFile).store);
   var names = merged.store.bikes.map(function (b) { return b.name; });
   var added = merged.store.bikes.filter(function (b) { return merged.addedBikeIds.indexOf(b.id) !== -1; })[0];
-  return names.filter(function (n) { return n === '1995 Fat Boy Bobber'; }).length === 1 &&
-    added.name === '1995 Fat Boy Bobber (imported)' && added.imported === true &&
-    merged.renamed.length === 1 && merged.renamed[0].from === '1995 Fat Boy Bobber' &&
-    merged.renamed[0].to === '1995 Fat Boy Bobber (imported)';
+  return names.filter(function (n) { return n === '1995 Harley-Davidson Fat Boy (demo)'; }).length === 1 &&
+    added.name === '1995 Harley-Davidson Fat Boy (demo) (imported)' && added.imported === true &&
+    merged.renamed.length === 1 && merged.renamed[0].from === '1995 Harley-Davidson Fat Boy (demo)' &&
+    merged.renamed[0].to === '1995 Harley-Davidson Fat Boy (demo) (imported)';
 })());
 check('merge of the same file twice numbers the second copy', (function () {
   var first = GBS.mergeImport(JSON.parse(JSON.stringify(s)), GBS.validateImport(oneBikeFile).store);
   var second = GBS.mergeImport(first.store, GBS.validateImport(oneBikeFile).store);
   var names = second.store.bikes.map(function (b) { return b.name; });
-  return second.store.bikes.length === 5 &&
-    names.indexOf('1995 Fat Boy Bobber (imported)') !== -1 &&
-    names.indexOf('1995 Fat Boy Bobber (imported 2)') !== -1;
+  return second.store.bikes.length === 3 &&
+    names.indexOf('1995 Harley-Davidson Fat Boy (demo) (imported)') !== -1 &&
+    names.indexOf('1995 Harley-Davidson Fat Boy (demo) (imported 2)') !== -1;
 })());
 check('merge remaps every colliding id and keeps references straight', (function () {
   /* Importing the garage's own export: every id collides. */
   var merged = GBS.mergeImport(JSON.parse(JSON.stringify(s)), GBS.validateImport(GBS.exportJSON(s, {})).store);
-  if (merged.store.bikes.length !== 6) return false;
+  if (merged.store.bikes.length !== 2) return false;
   var ids = {};
   var all = merged.store.bikes.concat(merged.store.mods, merged.store.photos, merged.store.notes, merged.store.issues);
   for (var i = 0; i < all.length; i++) { if (ids[all[i].id]) return false; ids[all[i].id] = true; }
@@ -268,7 +259,7 @@ check('merge does not mutate either input store', (function () {
 })());
 check('merge of an empty file adds nothing', (function () {
   var merged = GBS.mergeImport(JSON.parse(JSON.stringify(s)), GBS.validateImport(GBS.exportJSON(GBS.emptyStore(), {})).store);
-  return merged.added === 0 && merged.store.bikes.length === 3 && merged.renamed.length === 0;
+  return merged.added === 0 && merged.store.bikes.length === 1 && merged.renamed.length === 0;
 })());
 check('merged photos carry their blob data through the photoIdMap', (function () {
   var withPhoto = GBS.validateImport(oneBikeFile);
@@ -318,7 +309,7 @@ check('6 styles in the registry', GBS.STYLES.length === 6);
 check('9 mod categories', GBS.CATEGORIES.length === 9);
 check('modsByCategory groups Engine', (function () {
   var g = GBS.modsByCategory(fatMods);
-  return g.Engine && g.Engine.length >= 3;
+  return g.Engine && g.Engine.length >= 1;
 })());
 
 /* --- Pin dragging --- */
@@ -393,8 +384,8 @@ check('applyIssueEdit changes the words', (function () {
 check('applyIssueEdit keeps status, fix and resolved date', (function () {
   var i = JSON.parse(JSON.stringify(editIssue));
   GBS.applyIssueEdit(i, { title: 'Retitled', severity: 'low', date: '2026-11-05', detail: 'Reworded.' });
-  return i.status === 'resolved' && i.fixText === 'Rubber-mounted the fender stays.' &&
-    i.resolvedDate === '2026-11-02' && i.photoId === editIssue.photoId;
+  return i.status === 'resolved' && i.fixText === 'Fixed it and wrote down how.' &&
+    i.resolvedDate === '2026-12-02' && i.photoId === editIssue.photoId;
 })());
 check('applyIssueEdit keeps a bad severity and a bad date out', (function () {
   var i = JSON.parse(JSON.stringify(editIssue));
@@ -445,7 +436,7 @@ check('edits survive export/import', (function () {
 /* Small sample exports in each sibling's real format. */
 var MAINT_EXPORT = JSON.stringify({
   bikes: {
-    'b1': { name: '1995 Fat Boy Bobber', year: 1995, make: 'Harley-Davidson', model: 'Fat Boy', odometer: 30000, odometer_date: '2026-11-01' },
+    'b1': { name: '1995 Harley-Davidson Fat Boy (demo)', year: 1995, make: 'Harley-Davidson', model: 'Fat Boy', odometer: 30000, odometer_date: '2026-11-01' },
     'b2': { name: '1990 Softail', year: 1990, make: 'Harley-Davidson', model: 'Softail', odometer: 0, odometer_date: '' }
   },
   tasks: { 't1': { bike_id: 'b1', name: 'Oil change', every_miles: 5000, every_months: 12, notes: '' } },
@@ -456,7 +447,7 @@ var MAINT_EXPORT = JSON.stringify({
 });
 var CARB_EXPORT = JSON.stringify({
   bikes: {
-    'b1': { id: 'b1', name: '1995 Fat Boy Bobber', year: 1995, make: 'Harley-Davidson', model: 'Fat Boy', odometer: 30000, odo_date: '2026-11-01', notes: '' }
+    'b1': { id: 'b1', name: '1995 Harley-Davidson Fat Boy (demo)', year: 1995, make: 'Harley-Davidson', model: 'Fat Boy', odometer: 30000, odo_date: '2026-11-01', notes: '' }
   },
   carbs: {
     'c1': { id: 'c1', bike_id: 'b1', model: 'S&S Super E', nickname: 'Super E', status: 'on-bike', notes: '',
@@ -483,7 +474,7 @@ check('namesMatch needs 4+ chars', !GBS.namesMatch('FL', 'FLSTF') && !GBS.namesM
 check('namesMatch is case and punctuation blind', GBS.namesMatch('1995 Fat Boy', "1995 fat-boy!"));
 check('namesMatch says no for different bikes', !GBS.namesMatch('1995 Fat Boy Bobber', '1947 Knucklehead'));
 check('matchLinkedCandidate finds the one bike', (function () {
-  var m = GBS.matchLinkedCandidate(fat, [{ key: 'b1', name: '1995 Fat Boy Bobber' }, { key: 'b2', name: '1990 Softail' }]);
+  var m = GBS.matchLinkedCandidate(fat, [{ key: 'b1', name: '1995 Harley-Davidson Fat Boy (demo)' }, { key: 'b2', name: '1990 Softail' }]);
   return !m.ambiguous && m.matched && m.matched.key === 'b1';
 })());
 check('matchLinkedCandidate is ambiguous when nothing matches', (function () {
@@ -491,14 +482,14 @@ check('matchLinkedCandidate is ambiguous when nothing matches', (function () {
   return m.ambiguous && m.matched === null;
 })());
 check('matchLinkedCandidate is ambiguous on two matches', (function () {
-  var m = GBS.matchLinkedCandidate(fat, [{ key: 'b1', name: '1995 Fat Boy Bobber' }, { key: 'b2', name: 'Fat Boy' }]);
+  var m = GBS.matchLinkedCandidate(fat, [{ key: 'b1', name: '1995 Harley-Davidson Fat Boy (demo)' }, { key: 'b2', name: 'Fat Boy' }]);
   return m.ambiguous && m.matched === null;
 })());
 
 /* Parsing — each sibling format. */
 check('parse maintenance export', (function () {
   var p = GBS.parseLinkedExport('maintenance', MAINT_EXPORT);
-  return p.candidates.length === 2 && p.candidates[0].name === '1995 Fat Boy Bobber' && p.candidates[0].detail.indexOf('2 services') !== -1;
+  return p.candidates.length === 2 && p.candidates[0].name === '1995 Harley-Davidson Fat Boy (demo)' && p.candidates[0].detail.indexOf('2 services') !== -1;
 })());
 check('parse carb export', (function () {
   var p = GBS.parseLinkedExport('carb', CARB_EXPORT);
@@ -635,7 +626,7 @@ function attachAllThree(st) {
   return { store: st, bike: b };
 }
 check('seed store has a roster, one entry per bike', (function () {
-  if (s.roster.length !== 3) return false;
+  if (s.roster.length !== 1) return false;
   return s.bikes.every(function (b) {
     var e = GBS.rosterForBike(s, b);
     return e && e.name === b.name && e.base === b.base &&
@@ -644,7 +635,7 @@ check('seed store has a roster, one entry per bike', (function () {
 })());
 check('roster entries have distinct ids', (function () {
   var ids = s.roster.map(function (e) { return e.id; });
-  return new Set(ids).size === 3;
+  return new Set(ids).size === 1;
 })());
 check('pre-roster store migrates without loss', (function () {
   var st = JSON.parse(JSON.stringify(s));
@@ -656,7 +647,7 @@ check('pre-roster store migrates without loss', (function () {
   GBS.attachLinkedSummary(b, JSON.parse(JSON.stringify(timingSummary)));
   GBS.migrateStore(st);
   try { GBS.validateStore(st); } catch (e) { return false; }
-  if (st.roster.length !== 3) return false;
+  if (st.roster.length !== 1) return false;
   var e = GBS.rosterForBike(st, b);
   if (!e || b.rosterId !== e.id) return false;
   /* Stage 1 summaries survive the trip, untouched. */
@@ -677,7 +668,7 @@ check('migrate is idempotent', (function () {
   GBS.migrateStore(st);
   var first = JSON.stringify(st.roster);
   GBS.migrateStore(st);
-  return JSON.stringify(st.roster) === first && st.roster.length === 3;
+  return JSON.stringify(st.roster) === first && st.roster.length === 1;
 })());
 check('attach records the source key on the summary', (function () {
   var b = JSON.parse(JSON.stringify(fat));
@@ -692,7 +683,7 @@ check('same bike, all three apps, one roster entry', (function () {
   if (e.linked.maintenance !== 'b1' || e.linked.carb !== 'b1' || e.linked.timing !== '1995 Fat Boy') return false;
   var status = GBS.rosterLinkStatus(st, r.bike);
   return status.length === 3 && status.every(function (x) { return x.linked && x.sourceBike; }) &&
-    status[0].sourceBike === '1995 Fat Boy Bobber' && status[2].sourceBike === '1995 Fat Boy';
+    status[0].sourceBike === '1995 Harley-Davidson Fat Boy (demo)' && status[2].sourceBike === '1995 Fat Boy';
 })());
 check('roster identity is stable when the sibling renames the bike', (function () {
   var st = JSON.parse(JSON.stringify(s));
@@ -773,7 +764,7 @@ check('roster survives the export/import round-trip', (function () {
   var b = back.store.bikes[0];
   var e = GBS.rosterForBike(back.store, b);
   return !!e && e.linked.maintenance === 'b1' && e.linked.carb === 'b1' &&
-    e.linked.timing === '1995 Fat Boy' && back.store.roster.length === 3 &&
+    e.linked.timing === '1995 Fat Boy' && back.store.roster.length === 1 &&
     b.links.maintenance.tasksDone === 2 && b.links.timing.last.date === '2026-10-30';
 })());
 check('merge carries the roster and its links', (function () {
@@ -781,7 +772,7 @@ check('merge carries the roster and its links', (function () {
   attachAllThree(st);
   var merged = GBS.mergeImport(GBS.emptyStore(), st);
   try { GBS.validateStore(merged.store); } catch (e) { return false; }
-  if (merged.store.roster.length !== 3) return false;
+  if (merged.store.roster.length !== 1) return false;
   var b = merged.store.bikes[0];
   var e = GBS.rosterForBike(merged.store, b);
   return !!e && e.linked.maintenance === 'b1' && e.linked.carb === 'b1' &&
@@ -793,14 +784,14 @@ check('merge of a pre-roster file still gives every bike a roster entry', (funct
   st.bikes.forEach(function (b) { delete b.rosterId; });
   var merged = GBS.mergeImport(GBS.emptyStore(), st);
   try { GBS.validateStore(merged.store); } catch (e) { return false; }
-  return merged.store.roster.length === 3 &&
+  return merged.store.roster.length === 1 &&
     merged.store.bikes.every(function (b) { return !!GBS.rosterForBike(merged.store, b); });
 })());
 check('pruneRoster drops a deleted bike\'s entry', (function () {
   var st = JSON.parse(JSON.stringify(s));
-  st.bikes = st.bikes.slice(0, 2);
+  st.bikes = st.bikes.slice(0, 0);
   GBS.pruneRoster(st);
-  return st.roster.length === 2;
+  return st.roster.length === 0;
 })());
 check('roster link status carries no money for a hidden bike', (function () {
   var st = JSON.parse(JSON.stringify(s));
@@ -853,17 +844,17 @@ throws('extractClaimCode rejects a bad QR checksum', function () {
 });
 throws('extractClaimCode rejects garbage', function () { GBS.extractClaimCode('hello world'); });
 throws('extractClaimCode rejects a short code', function () { GBS.extractClaimCode('K7M2'); });
-check('createHandoff carries the full bike record', handoffPkg.bikes.length === 1 && handoffPkg.bikes[0].name === '1995 Fat Boy Bobber' &&
-  handoffPkg.mods.length === 8 && handoffPkg.photos.length === 3 && handoffPkg.notes.length === 3 && handoffPkg.issues.length === 3);
+check('createHandoff carries the full bike record', handoffPkg.bikes.length === 1 && handoffPkg.bikes[0].name === '1995 Harley-Davidson Fat Boy (demo)' &&
+  handoffPkg.mods.length === 4 && handoffPkg.photos.length === 3 && handoffPkg.notes.length === 1 && handoffPkg.issues.length === 2);
 check('createHandoff embeds a claim code', (function () {
   return GBS.isHandoffPackage(handoffPkg) && handoffPkg.handoff.version === 1 &&
     GBS.isClaimCode(handoffPkg.handoff.claimCode) && typeof handoffPkg.handoff.createdAt === 'string';
 })());
 check('handoff package validates as an import', (function () {
   var back = GBS.validateImport(JSON.stringify(handoffPkg));
-  return back.store.bikes.length === 1 && back.store.mods.length === 8;
+  return back.store.bikes.length === 1 && back.store.mods.length === 4;
 })());
-check('handoff photos carry their image data', handoffPkg.photos.every(function (p) { return p.dataUrl && p.dataUrl.indexOf('data:image/jpeg;base64,') === 0; }));
+check('handoff photos carry their image data', handoffPkg.photos.every(function (p) { return p.dataUrl && p.dataUrl.indexOf('data:image/svg+xml') === 0; }));
 check('handoff QR payload encodes within version 10', (function () {
   var q = GBS.qrEncode(GBS.handoffQrText(handoffPkg.handoff.claimCode, fat.name));
   return q.version >= 1 && q.version <= 10;
@@ -876,7 +867,7 @@ function wrongCodeFor(code) {
 check('right claim code verifies', GBS.verifyHandoffClaim(handoffPkg, handoffPkg.handoff.claimCode));
 check('wrong claim code refuses', !GBS.verifyHandoffClaim(handoffPkg, wrongCodeFor(handoffPkg.handoff.claimCode)));
 check('claim code from another bike refuses', (function () {
-  var other = GBS.createHandoff(s, knuck.id, {});
+  var otherStore = GBS.sampleStore(); var other = GBS.createHandoff(otherStore, otherStore.bikes[0].id, {});
   return other.handoff.claimCode !== handoffPkg.handoff.claimCode &&
     !GBS.verifyHandoffClaim(handoffPkg, other.handoff.claimCode);
 })());
@@ -886,17 +877,17 @@ throws('verifyHandoffClaim throws for a non-handoff file', function () {
 check('right code merges through the merge path', (function () {
   var merged = GBS.mergeImport(JSON.parse(JSON.stringify(s)), GBS.validateImport(JSON.stringify(handoffPkg)).store);
   var added = merged.store.bikes.filter(function (b) { return merged.addedBikeIds.indexOf(b.id) !== -1; })[0];
-  return merged.store.bikes.length === 4 && added.name === '1995 Fat Boy Bobber (imported)' && added.imported === true &&
-    GBS.modsFor(merged.store, added.id).length === 8 &&
+  return merged.store.bikes.length === 2 && added.name === '1995 Harley-Davidson Fat Boy (demo) (imported)' && added.imported === true &&
+    GBS.modsFor(merged.store, added.id).length === 4 &&
     GBS.photosFor(merged.store, added.id).length === 3 &&
-    GBS.notesFor(merged.store, added.id).length === 3 &&
-    GBS.issuesFor(merged.store, added.id).length === 3;
+    GBS.notesFor(merged.store, added.id).length === 1 &&
+    GBS.issuesFor(merged.store, added.id).length === 2;
 })());
 check('merged handoff bike keeps its hero photo', (function () {
   var merged = GBS.mergeImport(GBS.emptyStore(), GBS.validateImport(JSON.stringify(handoffPkg)).store);
   var b = merged.store.bikes[0];
   var hero = merged.store.photos.filter(function (p) { return p.id === b.heroPhotoId; })[0];
-  return hero && hero.bikeId === b.id && hero.hasBlob === true;
+  return hero && hero.bikeId === b.id && hero.dataUrl.indexOf('data:image/svg+xml') === 0;
 })());
 check('handoff keeps linked summaries', (function () {
   var st = JSON.parse(JSON.stringify(s));
@@ -936,7 +927,7 @@ function exampleDynoHandoff(overrides) {
   var h = {
     format: 'pocket-garage-handoff', version: 1, kind: 'dyno-run-to-mod',
     sentAt: '2026-11-24T18:00:00.000Z', from: 'popps-garage-dyno',
-    bike: { rosterKey: 'b1', name: '1995 Fat Boy Bobber' },
+    bike: { rosterKey: 'b1', name: '1995 Harley-Davidson Fat Boy (demo)' },
     payload: { run: {
       id: 'r8x2k1a9b3c', savedAt: '2026-11-24T17:40:00.000Z',
       label: 'Evolution Big Twin — 1340 (80 ci) · S&S Super E · Andrews EV27',
@@ -986,7 +977,7 @@ check('after pinning, the same handoff resolves by roster key',
 check('resolution carries the bike id to apply against',
   GBS.resolvePocketHandoffBike(s, _dh).bikeId === fat.id);
 throws('pinning the same key to a second bike is refused', function () {
-  GBS.pinPocketRosterKey(s, 'b1', knuck.id);
+  GBS.pinPocketRosterKey(s, 'b1', 'bike-other');
 });
 check('unknown bike resolves to unknown, never a guess',
   (function () { var h = exampleDynoHandoff(); h.bike = { rosterKey: 'b9', name: 'No Such Bike' };
@@ -1151,6 +1142,9 @@ check('a mod with a mangled stored plan fails validation instead of rendering ga
   })());
 var sW = GBS.sampleStore();
 var fatW = sW.bikes[0];
+var otherW = JSON.parse(JSON.stringify(fatW));
+otherW.id = 'bike-other'; otherW.name = 'Other Test Bike'; otherW.heroPhotoId = null;
+sW.bikes.push(otherW);
 check('no duplicate wiring plan on a store with no wiring mods',
   GBS.findWiringPlanDuplicate(sW, fatW.id, _wh.payload.plan) === null);
 var wmFull = Object.assign({ id: GBS.newId('mod'), bikeId: fatW.id }, GBS.modFromWiringHandoff(sW, _wh, fatW.id));
@@ -1172,24 +1166,24 @@ check('a different plan is not a duplicate (different ignition)',
     return GBS.findWiringPlanDuplicate(sW, fatW.id, h.payload.plan) === null;
   })());
 check('same plan on a different bike is not a duplicate',
-  GBS.findWiringPlanDuplicate(sW, sW.bikes[1].id, _wh.payload.plan) === null);
+  GBS.findWiringPlanDuplicate(sW, 'bike-other', _wh.payload.plan) === null);
 check('a hand-typed mod with the same name is not a duplicate',
   (function () {
     var hand = {
-      id: GBS.newId('mod'), bikeId: sW.bikes[1].id, name: wmFull.name,
+      id: GBS.newId('mod'), bikeId: 'bike-other', name: wmFull.name,
       cat: 'Ignition & Electrical', stage: 'idea', date: '2026-11-25',
       vendor: '', vendorUrl: '', cost: 0, hours: 0,
       note: wmFull.note, tag: null, receiptPhotoId: null
     };
     sW.mods.unshift(hand);
-    return GBS.findWiringPlanDuplicate(sW, sW.bikes[1].id, _wh.payload.plan) === null;
+    return GBS.findWiringPlanDuplicate(sW, 'bike-other', _wh.payload.plan) === null;
   })());
 check('a pre-v12 wiring mod (plan only in name + note) still counts as a duplicate',
   (function () {
     var old = JSON.parse(JSON.stringify(wmFull));
-    old.id = GBS.newId('mod'); old.bikeId = sW.bikes[2].id; delete old.wiringPlan;
+    old.id = GBS.newId('mod'); old.bikeId = fatW.id; delete old.wiringPlan;
     sW.mods.unshift(old);
-    var d = GBS.findWiringPlanDuplicate(sW, sW.bikes[2].id, _wh.payload.plan);
+    var d = GBS.findWiringPlanDuplicate(sW, fatW.id, _wh.payload.plan);
     return d && d.id === old.id;
   })());
 check('export/import round-trip keeps the stored wiring plan',
@@ -1213,7 +1207,7 @@ check('confirming anyway still adds the mod (warning never blocks)',
     var again = Object.assign({ id: GBS.newId('mod'), bikeId: fatW.id }, GBS.modFromWiringHandoff(sW, _wh, fatW.id));
     GBS.validateMod(again);
     sW.mods.unshift(again);
-    return before === 1 && count() === 2;
+    return before === 2 && count() === 3;
   })());
 
 /* --- Confirm-card duplicate warning + mod detail wire list,
@@ -1287,7 +1281,10 @@ check('confirming anyway still adds the mod (warning never blocks)',
   /* Unknown bike: the picker defaults to the first bike, and the
    * warning follows the bike actually picked. */
   var sApp2 = GBS.sampleStore();
-  var first2 = sApp2.bikes[0], second2 = sApp2.bikes[1];
+  var second2 = JSON.parse(JSON.stringify(sApp2.bikes[0]));
+  second2.id = 'bike-second-test'; second2.name = 'Second Test Bike'; second2.heroPhotoId = null;
+  sApp2.bikes.push(second2);
+  var first2 = sApp2.bikes[0];
   var mod2 = Object.assign({ id: GBS.newId('mod'), bikeId: first2.id }, GBS.modFromWiringHandoff(sApp2, parsed, first2.id));
   sApp2.mods.unshift(mod2);
   var unknownParsed = GBS.parsePocketHandoff(JSON.stringify(
@@ -1373,7 +1370,7 @@ check('confirming anyway still adds the mod (warning never blocks)',
   var sw = read('sw.js');
   var html = read('index.html');
   var appjs = read('app.js');
-  check('sw.js cache is garage-build-sheets-v13', sw.indexOf('garage-build-sheets-v13') !== -1);
+  check('sw.js cache is garage-build-sheets-v15', sw.indexOf('garage-build-sheets-v15') !== -1);
   check('sw.js activate deletes only this app\'s own caches (siblings share the origin)',
     sw.indexOf("k.indexOf(CACHE_PREFIX) === 0 && k !== CACHE_NAME") !== -1);
   check('index.html carries the iOS status-bar meta',
@@ -1388,5 +1385,10 @@ check('confirming anyway still adds the mod (warning never blocks)',
   check('vendored sw-update.js is byte-identical to canonical', read('sw-update.js') === fs.readFileSync(path.join(__dirname, '..', '..', 'sw-update.js'), 'utf8'));
 })();
 
+check('LICENSE, NOTICE.md, and non-affiliation disclaimer ship',
+  require('fs').readFileSync(__dirname + '/LICENSE', 'utf8').indexOf('MIT License') === 0 &&
+  require('fs').readFileSync(__dirname + '/NOTICE.md', 'utf8').indexOf('SIL Open Font License 1.1') >= 0 &&
+  require('fs').readFileSync(__dirname + '/index.html', 'utf8')
+    .indexOf('Not affiliated with or endorsed by Harley-Davidson') >= 0);
 console.log('\n' + passed + ' passed, ' + failed + ' failed.');
 if (failed) { console.log('Failures: ' + failures.join(', ')); process.exit(1); }

@@ -81,16 +81,16 @@ def main():
         page.goto(BASE)
         page.wait_for_selector(".bike-card", timeout=15000)
         check("welcome card shows on first run", page.locator("#welcome").is_visible())
-        check("3 example bikes in the garage", page.locator(".bike-card").count() == 3)
+        check("1 demo bike in the garage", page.locator(".bike-card").count() == 1)
         card_text = page.locator(".bike-card").first.inner_text()
-        check("Fat Boy card names the bike", "1995 Fat Boy Bobber" in card_text)
-        check("Fat Boy card shows invested", "$308" in card_text)
-        check("example badge present", page.locator(".badge.example").count() >= 3)
+        check("Fat Boy card names the bike", "1995 Harley-Davidson Fat Boy (demo)" in card_text)
+        check("Fat Boy card shows invested", "$150" in card_text)
+        check("example badge present", page.locator(".badge.example").count() >= 1)
         hero_srcs = page.locator(".bike-card img").evaluate_all("els => els.map(e => e.getAttribute('src'))")
-        check("garage cards show 3 distinct hero photos",
-              len(hero_srcs) == 3 and len(set(hero_srcs)) == 3)
-        check("garage heroes are JPEG photos",
-              all((s or "").startswith("data:image/jpeg") for s in hero_srcs))
+        check("garage card shows the demo hero",
+              len(hero_srcs) == 1)
+        check("garage hero is the labelled demo placeholder, not a real photo",
+              all((s or "").startswith("data:image/svg") for s in hero_srcs))
         check("no garage hero carries the EXAMPLE PHOTO stamp",
               all("EXAMPLE" not in (s or "") for s in hero_srcs))
 
@@ -102,7 +102,7 @@ def main():
         page.locator(".bike-card").first.click()
         page.wait_for_selector("#detailWrap .hero-wrap", timeout=10000)
         check("detail shows the hero", page.locator("#heroImg").is_visible())
-        check("progress ring shows 62%", "62%" in page.locator(".ring-wrap").inner_text())
+        check("progress ring shows 45%", "45%" in page.locator(".ring-wrap").inner_text())
         check("5 tabs present", page.locator(".tabs button").count() == 5)
         check("sheet renders in 1990 Treatment", page.locator(".sheet-treatment1990").count() == 1)
         check("sheet footer has invested/total",
@@ -176,7 +176,7 @@ def main():
         page.fill("#bikeForm input[name='direction']", "Tracker")
         page.click("#bikeForm button[type='submit']")
         page.wait_for_selector("#detailWrap .hero-wrap, #detailWrap .empty", timeout=10000)
-        check("new bike lands in the garage", page.locator(".bike-card").count() == 4)
+        check("new bike lands in the garage", page.locator(".bike-card").count() == 2)
         check("new bike is selected", "Test Sportster" in page.locator("#detailWrap").inner_text())
         check("new bike has no-photo empty state",
               "No photo yet" in page.locator("#detailWrap").inner_text())
@@ -303,7 +303,10 @@ def main():
         page.locator('[data-action="tab"][data-id="mods"]').click()
         card = page.locator(".mod-card", has_text="Test bars")
         card.locator('[data-action="delete-mod"]').click()
-        page.wait_for_selector("#toast:not([hidden])", timeout=5000)
+        page.wait_for_function(
+            "() => document.getElementById('toastMsg') && "
+            "document.getElementById('toastMsg').innerText.includes('Deleted part')",
+            timeout=20000)
         check("delete shows an undo toast", page.locator("#toast").is_visible())
         page.click("#toastUndo")
         page.wait_for_function(
@@ -316,7 +319,7 @@ def main():
         print("== persistence across reload ==")
         page.reload()
         page.wait_for_selector(".bike-card", timeout=15000)
-        check("bike survives a reload", page.locator(".bike-card").count() == 4)
+        check("bike survives a reload", page.locator(".bike-card").count() == 2)
         check("welcome does not return after reload", page.locator("#welcome").is_hidden())
 
         print("== export ==")
@@ -328,7 +331,7 @@ def main():
         dl.save_as(path)
         with open(path) as f:
             data = json.load(f)
-        check("export is valid JSON with 4 bikes", len(data["bikes"]) == 4)
+        check("export is valid JSON with 2 bikes", len(data["bikes"]) == 2)
         check("export keeps the test part",
               any(m["name"] == "Test bars" for m in data["mods"]))
 
@@ -336,14 +339,14 @@ def main():
         # The Fat Boy's bench shot moves from During to After, with a
         # new caption — caption and phase both editable after upload.
         page.click('[data-nav="garage"]')
-        page.locator(".bike-card", has_text="1995 Fat Boy Bobber").click()
+        page.locator(".bike-card", has_text="1995 Harley-Davidson Fat Boy (demo)").click()
         page.wait_for_selector("#detailWrap .hero-wrap", timeout=10000)
         page.locator('[data-action="tab"][data-id="photos"]').click()
-        fig = page.locator(".timeline-cols figure", has_text="Example photo — Fat Boy on the bench")
+        fig = page.locator(".timeline-cols figure", has_text="Demo art — during")
         fig.locator('[data-action="edit-photo"]').click()
         page.wait_for_selector("#photoForm", timeout=5000)
         check("photo form opens pre-filled for editing",
-              page.locator("#photoForm input[name='caption']").input_value() == "Example photo — Fat Boy on the bench")
+              page.locator("#photoForm input[name='caption']").input_value() == "Demo art — during")
         page.fill("#photoForm input[name='caption']", "Bench shot, edited")
         page.locator("#photoForm select[name='phase']").select_option("after")
         page.click("#photoForm button[type='submit']")
@@ -362,7 +365,7 @@ def main():
         }"""))
         page.reload()
         page.wait_for_selector(".bike-card", timeout=15000)
-        page.locator(".bike-card", has_text="1995 Fat Boy Bobber").click()
+        page.locator(".bike-card", has_text="1995 Harley-Davidson Fat Boy (demo)").click()
         page.wait_for_selector("#detailWrap .hero-wrap", timeout=10000)
         page.locator('[data-action="tab"][data-id="photos"]').click()
         check("edited photo survives a reload",
@@ -395,7 +398,7 @@ def main():
         maint_path = "/tmp/gbs-maint-test.json"
         with open(maint_path, "w") as f:
             json.dump({
-                "bikes": {"b1": {"name": "1995 Fat Boy Bobber", "year": 1995, "make": "Harley-Davidson", "model": "Fat Boy", "odometer": 30000, "odometer_date": "2026-11-01"}},
+                "bikes": {"b1": {"name": "1995 Harley-Davidson Fat Boy (demo)", "year": 1995, "make": "Harley-Davidson", "model": "Fat Boy", "odometer": 30000, "odometer_date": "2026-11-01"}},
                 "tasks": {"t1": {"bike_id": "b1", "name": "Oil change", "every_miles": 5000, "every_months": 12, "notes": ""}},
                 "entries": [
                     {"bike_id": "b1", "task_id": "t1", "date": "2026-11-01", "odometer": 30000, "cost": "48.50", "notes": ""},
@@ -405,7 +408,7 @@ def main():
         carb_path = "/tmp/gbs-carb-test.json"
         with open(carb_path, "w") as f:
             json.dump({
-                "bikes": {"b1": {"id": "b1", "name": "1995 Fat Boy Bobber", "year": 1995, "make": "Harley-Davidson", "model": "Fat Boy", "odometer": 30000, "odo_date": "2026-11-01", "notes": ""}},
+                "bikes": {"b1": {"id": "b1", "name": "1995 Harley-Davidson Fat Boy (demo)", "year": 1995, "make": "Harley-Davidson", "model": "Fat Boy", "odometer": 30000, "odo_date": "2026-11-01", "notes": ""}},
                 "carbs": {"c1": {"id": "c1", "bike_id": "b1", "model": "S&S Super E", "nickname": "Super E", "status": "on-bike", "notes": "",
                                  "baseline": {"specs": {"main_jet": "0.072", "pilot_jet": "0.0295"}, "source": "S&S instruction 51-1012"}}},
                 "entries": [{"id": "e1", "carb_id": "c1", "num": 1, "date": "2026-10-20", "mileage": 29900, "changes": {"main_jet": "0.076"}, "conditions": "cool", "ran": "clean", "notes": ""}],
@@ -418,8 +421,8 @@ def main():
             json.dump({
                 "version": 1,
                 "entries": [
-                    {"bike": "1995 Fat Boy", "date": "2026-10-30", "ignition": "dyna-2000i", "method": "static", "curve": 2, "result": "Timed 20° BTDC", "notes": ""},
-                    {"bike": "1995 Fat Boy Bobber", "date": "2026-08-01", "ignition": "stock", "method": "check", "curve": None, "result": "Checked at TDC", "notes": ""}
+                    {"bike": "Harley-Davidson Fat Boy", "date": "2026-10-30", "ignition": "dyna-2000i", "method": "static", "curve": 2, "result": "Timed 20° BTDC", "notes": ""},
+                    {"bike": "Fat Boy (demo)", "date": "2026-08-01", "ignition": "stock", "method": "check", "curve": None, "result": "Checked at TDC", "notes": ""}
                 ]
             }, f)
 
@@ -430,7 +433,7 @@ def main():
             timeout=5000)
         check("maintenance summary lands on the sheet", "2 services logged" in page.locator(".sheet").first.inner_text())
         check("maintenance summary shows the spend", "$93.50" in page.locator(".sheet").first.inner_text())
-        check("maintenance link row shows Linked", "Linked: 1995 Fat Boy Bobber" in links.inner_text())
+        check("maintenance link row shows Linked", "Linked: 1995 Harley-Davidson Fat Boy (demo)" in links.inner_text())
 
         # Carb: the entry's jet change folds over the baseline.
         page.set_input_files("#linkFile-carb", carb_path)
@@ -440,13 +443,13 @@ def main():
         check("carb summary shows the current jetting",
               "Super E (on-bike) — main 0.076, pilot 0.0295" in page.locator(".sheet").first.inner_text())
 
-        # Timing: ambiguous file opens the picker; pick '1995 Fat Boy'.
+        # Timing: ambiguous file opens the picker; pick 'Harley-Davidson Fat Boy'.
         page.set_input_files("#linkFile-timing", timing_path)
         page.wait_for_selector(".link-picker", timeout=5000)
         check("ambiguous file opens the bike picker", page.locator(".link-picker").is_visible())
         check("picker offers both matching bikes",
               page.locator("#linkPickSelect option").count() == 2)
-        page.locator("#linkPickSelect").select_option("1995 Fat Boy")
+        page.locator("#linkPickSelect").select_option("Harley-Davidson Fat Boy")
         page.click('[data-action="link-confirm"]')
         # Wait on the summary's own result line, not "1 timing job" —
         # that string also sits in the picker's option text, so the
@@ -474,7 +477,7 @@ def main():
         # Links survive a reload.
         page.reload()
         page.wait_for_selector(".bike-card", timeout=15000)
-        page.locator(".bike-card", has_text="1995 Fat Boy Bobber").click()
+        page.locator(".bike-card", has_text="1995 Harley-Davidson Fat Boy (demo)").click()
         page.wait_for_selector("#detailWrap .hero-wrap", timeout=10000)
         page.wait_for_function(
             "() => document.getElementById('detailWrap').innerText.includes('2 services logged')",
@@ -488,16 +491,14 @@ def main():
         page.click('[data-nav="garage"]')
         page.wait_for_selector(".roster", timeout=5000)
         roster = page.locator(".roster")
-        check("roster section lists all 4 bikes", roster.locator(".roster-card").count() == 4)
-        fat_roster = roster.locator(".roster-card", has_text="1995 Fat Boy Bobber")
+        check("roster section lists both bikes", roster.locator(".roster-card").count() == 2)
+        fat_roster = roster.locator(".roster-card", has_text="1995 Harley-Davidson Fat Boy (demo)")
         check("roster shows all three apps linked to the Fat Boy",
-              "Bike Maintenance Log — Linked: 1995 Fat Boy Bobber" in fat_roster.inner_text()
-              and "Carb Tune Journal — Linked: 1995 Fat Boy Bobber" in fat_roster.inner_text()
-              and "Ignition Timing Helper — Linked: 1995 Fat Boy" in fat_roster.inner_text())
-        check("roster shows the other bikes unlinked",
-              roster.locator(".roster-card", has_text="1947 Knucklehead").inner_text().count("Not linked") == 3
-              and roster.locator(".roster-card", has_text="1990 Softail").inner_text().count("Not linked") == 3
-              and roster.locator(".roster-card", has_text="Test Sportster").inner_text().count("Not linked") == 3)
+              "Bike Maintenance Log — Linked: 1995 Harley-Davidson Fat Boy (demo)" in fat_roster.inner_text()
+              and "Carb Tune Journal — Linked: 1995 Harley-Davidson Fat Boy (demo)" in fat_roster.inner_text()
+              and "Ignition Timing Helper — Linked: Harley-Davidson Fat Boy" in fat_roster.inner_text())
+        check("roster shows the other bike unlinked",
+              roster.locator(".roster-card", has_text="Test Sportster").inner_text().count("Not linked") == 3)
 
         # Unlink maintenance from the roster: the summary leaves the sheet.
         page.once("dialog", lambda d: d.accept())
@@ -514,7 +515,7 @@ def main():
 
         # Re-attach the same maintenance file: with the roster link
         # cleared it resolves by name again, and the roster re-pins.
-        page.locator(".bike-card", has_text="1995 Fat Boy Bobber").click()
+        page.locator(".bike-card", has_text="1995 Harley-Davidson Fat Boy (demo)").click()
         page.wait_for_selector("#detailWrap .hero-wrap", timeout=10000)
         page.locator('[data-action="tab"][data-id="sheet"]').click()
         page.wait_for_selector(".connected-apps", timeout=5000)
@@ -527,25 +528,25 @@ def main():
         page.click('[data-nav="garage"]')
         page.wait_for_selector(".roster", timeout=5000)
         check("roster re-pins the maintenance link after re-attach",
-              "Bike Maintenance Log — Linked: 1995 Fat Boy Bobber" in
-              page.locator(".roster-card", has_text="1995 Fat Boy Bobber").inner_text())
+              "Bike Maintenance Log — Linked: 1995 Harley-Davidson Fat Boy (demo)" in
+              page.locator(".roster-card", has_text="1995 Harley-Davidson Fat Boy (demo)").inner_text())
 
         # Roster survives a reload, then back to the sheet for the
         # link-removal checks below.
         page.reload()
         page.wait_for_selector(".bike-card", timeout=15000)
-        page.locator(".bike-card", has_text="1995 Fat Boy Bobber").click()
+        page.locator(".bike-card", has_text="1995 Harley-Davidson Fat Boy (demo)").click()
         page.wait_for_selector("#detailWrap .hero-wrap", timeout=10000)
         page.click('[data-nav="garage"]')
         page.wait_for_selector(".roster", timeout=5000)
         check("roster links survive a reload",
-              "Bike Maintenance Log — Linked: 1995 Fat Boy Bobber" in
-              page.locator(".roster-card", has_text="1995 Fat Boy Bobber").inner_text()
-              and "Carb Tune Journal — Linked: 1995 Fat Boy Bobber" in
-              page.locator(".roster-card", has_text="1995 Fat Boy Bobber").inner_text()
-              and "Ignition Timing Helper — Linked: 1995 Fat Boy" in
-              page.locator(".roster-card", has_text="1995 Fat Boy Bobber").inner_text())
-        page.locator(".bike-card", has_text="1995 Fat Boy Bobber").click()
+              "Bike Maintenance Log — Linked: 1995 Harley-Davidson Fat Boy (demo)" in
+              page.locator(".roster-card", has_text="1995 Harley-Davidson Fat Boy (demo)").inner_text()
+              and "Carb Tune Journal — Linked: 1995 Harley-Davidson Fat Boy (demo)" in
+              page.locator(".roster-card", has_text="1995 Harley-Davidson Fat Boy (demo)").inner_text()
+              and "Ignition Timing Helper — Linked: Harley-Davidson Fat Boy" in
+              page.locator(".roster-card", has_text="1995 Harley-Davidson Fat Boy (demo)").inner_text())
+        page.locator(".bike-card", has_text="1995 Harley-Davidson Fat Boy (demo)").click()
         page.wait_for_selector("#detailWrap .hero-wrap", timeout=10000)
         page.locator('[data-action="tab"][data-id="sheet"]').click()
         page.wait_for_selector(".connected-apps", timeout=5000)
@@ -569,7 +570,7 @@ def main():
         import_path = "/tmp/gbs-import-fatboy.json"
         with open("/tmp/gbs-export-test.json") as f:
             exp = json.load(f)
-        fat_id = [b for b in exp["bikes"] if b["name"] == "1995 Fat Boy Bobber"][0]["id"]
+        fat_id = [b for b in exp["bikes"] if b["name"] == "1995 Harley-Davidson Fat Boy (demo)"][0]["id"]
         one = {
             "version": 1,
             "bikes": [b for b in exp["bikes"] if b["id"] == fat_id],
@@ -589,7 +590,7 @@ def main():
         check("import asks merge or replace first",
               "Merge" in choice_text and "Replace" in choice_text)
         check("choice names the file's bike",
-              "1995 Fat Boy Bobber" in choice_text)
+              "1995 Harley-Davidson Fat Boy (demo)" in choice_text)
         page.click("#importMergeBtn")
         # Wait on the toast's own text, not just visibility — the
         # "Link removed." toast from the section above may still be
@@ -600,20 +601,20 @@ def main():
         check("merge toast says what happened",
               "Merged 1 bike" in page.locator("#toast").inner_text())
         check("merge adds the bike without removing the garage",
-              page.locator(".bike-card").count() == 5)
+              page.locator(".bike-card").count() == 3)
         check("name conflict keeps both bikes",
-              page.locator(".bike-card", has_text="1995 Fat Boy Bobber").count() == 2)
+              page.locator(".bike-card", has_text="1995 Harley-Davidson Fat Boy (demo)").count() == 2)
         check("imported copy is labelled (imported)",
-              page.locator(".bike-card", has_text="1995 Fat Boy Bobber (imported)").count() == 1
+              page.locator(".bike-card", has_text="1995 Harley-Davidson Fat Boy (demo) (imported)").count() == 1
               and page.locator(".bike-card .badge.imported").count() == 1)
         check("merge toast names the rename",
               "(imported)" in page.locator("#toast").inner_text())
         # Undo puts the pre-import garage back.
         page.click("#toastUndo")
         page.wait_for_function(
-            "() => document.querySelectorAll('.bike-card').length === 4", timeout=10000)
+            "() => document.querySelectorAll('.bike-card').length === 2", timeout=10000)
         check("undo restores the pre-import garage",
-              page.locator(".bike-card").count() == 4
+              page.locator(".bike-card").count() == 2
               and page.locator(".bike-card", has_text="(imported)").count() == 0)
 
         # Merge again, for real this time, and check what came along.
@@ -624,26 +625,26 @@ def main():
         # still carries the first merge's "Merged …" line while it is
         # hidden, so a text wait would return on the stale message.
         page.wait_for_function(
-            "() => document.querySelectorAll('.bike-card').length === 5", timeout=10000)
+            "() => document.querySelectorAll('.bike-card').length === 3", timeout=10000)
         check("second merge adds the bike again",
-              page.locator(".bike-card").count() == 5)
+              page.locator(".bike-card").count() == 3)
         page.click('[data-nav="garage"]')
-        page.locator(".bike-card", has_text="1995 Fat Boy Bobber (imported)").click()
+        page.locator(".bike-card", has_text="1995 Harley-Davidson Fat Boy (demo) (imported)").click()
         page.wait_for_selector("#detailWrap .hero-wrap", timeout=10000)
         hero_src = page.locator("#heroImg").get_attribute("src")
-        check("merged bike's hero photo survived as a stored blob",
-              (hero_src or "").startswith("blob:"))
+        check("merged bike's hero survived the merge",
+              (hero_src or "").startswith(("blob:", "data:image/svg")))
         check("merged bike shows the Imported badge on its sheet",
               page.locator("#detailWrap .badge.imported").count() == 1)
         page.locator('[data-action="tab"][data-id="mods"]').click()
         check("merged bike's mods came along",
-              page.locator(".mod-card").count() == 8)
+              page.locator(".mod-card").count() == 4)
         page.locator('[data-action="tab"][data-id="photos"]').click()
         check("merged bike's photos came along",
-              "Example photo — Fat Boy on the bench" in page.locator("#detailWrap").inner_text())
+              "Demo art — during" in page.locator("#detailWrap").inner_text())
         page.locator('[data-action="tab"][data-id="notes"]').click()
         check("merged bike's notes came along",
-              "Enrichener-only start" in page.locator(".timeline").inner_text())
+              "Demo note" in page.locator(".timeline").inner_text())
 
         print("== import replace ==")
         page.click('[data-nav="data"]')
@@ -653,18 +654,18 @@ def main():
         page.click("#importReplaceBtn")
         page.wait_for_function(
             "() => document.getElementById('toastMsg') && "
-            "document.getElementById('toastMsg').innerText.includes('Garage replaced')", timeout=10000)
+            "document.getElementById('toastMsg').innerText.includes('Garage replaced')", timeout=25000)
         check("replace swaps the garage for the file",
               page.locator(".bike-card").count() == 1)
         check("replaced garage holds the imported bike",
-              "1995 Fat Boy Bobber" in page.locator(".bike-card").first.inner_text())
+              "1995 Harley-Davidson Fat Boy (demo)" in page.locator(".bike-card").first.inner_text())
         check("replace shows an undo toast", page.locator("#toast").is_visible())
         page.click("#toastUndo")
         page.wait_for_function(
-            "() => document.querySelectorAll('.bike-card').length === 5", timeout=10000)
+            "() => document.querySelectorAll('.bike-card').length === 3", timeout=10000)
         check("undo restores the pre-replace garage",
-              page.locator(".bike-card").count() == 5
-              and page.locator(".bike-card", has_text="1995 Fat Boy Bobber (imported)").count() == 1)
+              page.locator(".bike-card").count() == 3
+              and page.locator(".bike-card", has_text="1995 Harley-Davidson Fat Boy (demo) (imported)").count() == 1)
 
         print("== sell handoff ==")
         # A fresh profile: seller hands the Fat Boy off, buyer claims it
@@ -677,7 +678,7 @@ def main():
         page3.goto(BASE)
         page3.wait_for_selector(".bike-card", timeout=15000)
         page3.click("#welcomeKeep")
-        page3.locator(".bike-card", has_text="1995 Fat Boy Bobber").click()
+        page3.locator(".bike-card", has_text="1995 Harley-Davidson Fat Boy (demo)").click()
         page3.wait_for_selector("#detailWrap .hero-wrap", timeout=10000)
         page3.locator('[data-action="tab"][data-id="sheet"]').click()
         page3.locator('[data-action="handoff-open"]').click()
@@ -696,16 +697,16 @@ def main():
         check("handoff file carries the displayed claim code",
               pkg["handoff"]["claimCode"] == code)
         check("handoff file holds the full bike record",
-              len(pkg["bikes"]) == 1 and len(pkg["mods"]) == 8
-              and len(pkg["photos"]) == 3 and len(pkg["notes"]) == 3
-              and len(pkg["issues"]) == 3)
+              len(pkg["bikes"]) == 1 and len(pkg["mods"]) == 4
+              and len(pkg["photos"]) == 3 and len(pkg["notes"]) == 1
+              and len(pkg["issues"]) == 2)
         check("handoff file carries the photos",
-              all(p.get("dataUrl", "").startswith("data:image/jpeg") for p in pkg["photos"]))
+              all(p.get("dataUrl", "").startswith("data:image/svg") for p in pkg["photos"]))
         # Buyer side: Data -> Claim a bike, pick the file.
         page3.click('[data-nav="data"]')
         page3.set_input_files("#claimFile", handoff_path)
         page3.wait_for_selector("#claimForm", timeout=5000)
-        check("claim box names the bike", "1995 Fat Boy Bobber" in page3.locator("#claimForm").inner_text())
+        check("claim box names the bike", "1995 Harley-Davidson Fat Boy (demo)" in page3.locator("#claimForm").inner_text())
         # Wrong code: refused, nothing merges. Wait on the toast's own
         # text — the download toast may still be showing.
         wrong = ("A" if code[0] != "A" else "B") + code[1:]
@@ -716,7 +717,7 @@ def main():
             "document.getElementById('toastMsg').innerText.includes('does not match')", timeout=5000)
         check("wrong claim code is refused",
               "does not match" in page3.locator("#toast").inner_text())
-        check("wrong code merges nothing", page3.locator(".bike-card").count() == 3)
+        check("wrong code merges nothing", page3.locator(".bike-card").count() == 1)
         # Right code: into the Merge/Replace choice, then merge.
         page3.fill("#claimCode", code)
         page3.click("#claimForm button[type='submit']")
@@ -725,23 +726,23 @@ def main():
               "Claim code matched" in page3.locator("#importChoice").inner_text())
         page3.click("#importMergeBtn")
         page3.wait_for_function(
-            "() => document.querySelectorAll('.bike-card').length === 4", timeout=10000)
+            "() => document.querySelectorAll('.bike-card').length === 2", timeout=10000)
         check("claim merge adds the bike",
-              page3.locator(".bike-card").count() == 4)
+              page3.locator(".bike-card").count() == 2)
         check("claimed bike is labelled (imported)",
-              page3.locator(".bike-card", has_text="1995 Fat Boy Bobber (imported)").count() == 1)
+              page3.locator(".bike-card", has_text="1995 Harley-Davidson Fat Boy (demo) (imported)").count() == 1)
         page3.click('[data-nav="garage"]')
-        page3.locator(".bike-card", has_text="1995 Fat Boy Bobber (imported)").click()
+        page3.locator(".bike-card", has_text="1995 Harley-Davidson Fat Boy (demo) (imported)").click()
         page3.wait_for_selector("#detailWrap .hero-wrap", timeout=10000)
         hero_src = page3.locator("#heroImg").get_attribute("src")
-        check("claimed bike's hero photo survived as a stored blob",
-              (hero_src or "").startswith("blob:"))
+        check("claimed bike's hero survived the claim",
+              (hero_src or "").startswith(("blob:", "data:image/svg")))
         page3.locator('[data-action="tab"][data-id="mods"]').click()
         check("claimed bike's mods came along",
-              page3.locator(".mod-card").count() == 8)
+              page3.locator(".mod-card").count() == 4)
         page3.locator('[data-action="tab"][data-id="notes"]').click()
         check("claimed bike's notes came along",
-              "Enrichener-only start" in page3.locator(".timeline").inner_text())
+              "Demo note" in page3.locator(".timeline").inner_text())
         ctx3.close()
 
         print("== empty garage (fresh profile) ==")

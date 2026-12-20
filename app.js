@@ -236,6 +236,15 @@ function showToast(msg, undoLabel, undoFn) {
     msg: msg, undoLabel: undoLabel, undoFn: undoFn || null,
     blobIds: pendingBlobDeletes.filter(function (id) { return !claimed[id]; })
   };
+  /* An undoable delete jumps ahead of a plain notice — the Undo
+   * window must not sit in a queue behind 'Saved' messages. */
+  if (currentToast && entry.undoFn && !currentToast.undoFn) {
+    clearTimeout(toastTimer);
+    flushPendingBlobDeletes(currentToast.blobIds);
+    currentToast = null;
+    displayToast(entry);
+    return;
+  }
   if (currentToast) { toastQueue.push(entry); return; }
   displayToast(entry);
 }
@@ -254,7 +263,7 @@ function displayToast(entry) {
   }
   toast.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(hideToast, 12000);
+  toastTimer = setTimeout(hideToast, entry.undoFn ? 12000 : 4000);
 }
 function hideToast() {
   clearTimeout(toastTimer);
@@ -1093,7 +1102,7 @@ function specRowsHTML(bike) {
 function bikeFormHTML(bike) {
   var b = bike || { name: '', base: '', direction: '', status: 'Just started', styleId: GBS.DEFAULT_STYLE, owner: '', city: '', builder: '', photoBy: '', story: '', specs: [] };
   return '<form id="bikeForm" class="card"><h3>' + (bike ? 'Edit bike details' : 'Add a bike') + '</h3>' +
-    '<label>Bike name <span class="hint">What you call it — e.g. &ldquo;1995 Fat Boy Bobber&rdquo;.</span>' +
+    '<label>Bike name <span class="hint">What you call it — e.g. &ldquo;1995 Fat Boy&rdquo;.</span>' +
     '<input type="text" id="bikeName" name="name" required value="' + esc(b.name) + '" placeholder="1995 Fat Boy Bobber"></label>' +
     '<label>Base — year, make, model <span class="hint">e.g. 1995 Harley-Davidson Fat Boy FLSTF.</span>' +
     '<input type="text" name="base" required value="' + esc(b.base) + '" placeholder="1995 Harley-Davidson Fat Boy FLSTF"></label>' +

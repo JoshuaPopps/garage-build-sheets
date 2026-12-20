@@ -130,15 +130,12 @@ renderer each.
 
 ## First run
 
-The app opens with three clearly-labelled **EXAMPLE** bikes — a 1995 Fat
-Boy Bobber, a 1947 Knucklehead, and a 1990 Softail — so you can see what a
-finished sheet looks like. Each example bike carries its own real
-black-and-white photo as its hero photo — the Fat Boy is Olivier Touron's
-shot of the actual bike (his watermark stays in the frame), the Knucklehead
-and Softail are generated in the same dim-garage single-bulb treatment —
-no shared placeholder, no stamp over the image. The welcome card offers **Keep the examples &
-explore** or **Start with an empty garage**. Example bikes can be restored
-or deleted any time from the Data tab. An empty garage shows a teaching
+The app opens with one clearly-labelled demo bike — a generic 1995
+Harley-Davidson Fat Boy — so you can see what a finished sheet looks
+like. Its hero is a labelled demo placeholder, not a photo of anyone's
+real bike. The welcome card offers **Keep the demo & explore** or
+**Start with an empty garage**. The demo can be restored or deleted any
+time from the Data tab. An empty garage shows a teaching
 empty state instead of a blank screen.
 
 ## Data & privacy
@@ -175,6 +172,12 @@ empty state instead of a blank screen.
 - `app.js` — browser shell: IndexedDB, photo downscale, rendering,
   forms, share-card drawing, downloads.
 - `styles.css` — 1990 Treatment base plus all six sheet styles.
-- `sw.js` — cache-first service worker (`garage-build-sheets-v12`).
+- `sw.js` — cache-first service worker (`garage-build-sheets-v15`).
 - `manifest.webmanifest`, `icons/` — PWA install files.
 - `test.js`, `test_ui.py` — see TESTING.md.
+- `LICENSE` — MIT (see the file). `NOTICE.md` — third-party
+  notices (the embedded OFL fonts).
+
+## Disclaimer
+
+Independent project. Not affiliated with or endorsed by Harley-Davidson, S&S Cycle, Keihin, or Clymer. All trademarks belong to their owners.
